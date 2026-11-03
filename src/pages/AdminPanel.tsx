@@ -206,7 +206,8 @@ export default function AdminPanel() {
   };
 
   // CSV helpers
-  const escapeCSV = (val: string) => {
+  const escapeCSV = (raw: string) => {
+    const val = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
     if (val.includes(',') || val.includes('"') || val.includes('\n')) {
       return `"${val.replace(/"/g, '""')}"`;
     }

@@ -43,7 +43,7 @@ export function FeedbackTab() {
   );
 
   const handleExportCSV = () => {
-    const escape = (v: string) => v.includes(',') || v.includes('"') || v.includes('\n') ? `"${v.replace(/"/g, '""')}"` : v;
+    const escape = (raw: string) => { const v = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw; return v.includes(',') || v.includes('"') || v.includes('\n') ? `"${v.replace(/"/g, '""')}"` : v; };
     const headers = ['page_route', 'user', 'rating', 'comment', 'date', 'archived'];
     const lines = [headers.join(',')];
     for (const f of filtered) {
