@@ -9,7 +9,8 @@ export function downloadCSV(data: Record<string, unknown>[], filename: string) {
   const headers = Object.keys(data[0]);
   const escape = (val: unknown): string => {
     if (val === null || val === undefined) return '';
-    const str = typeof val === 'object' ? JSON.stringify(val) : String(val);
+    let str = typeof val === 'object' ? JSON.stringify(val) : String(val);
+    if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
     if (str.includes(',') || str.includes('"') || str.includes('\n')) {
       return `"${str.replace(/"/g, '""')}"`;
     }
