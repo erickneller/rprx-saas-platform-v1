@@ -141,7 +141,7 @@ function useAdvisorAffiliates() {
   return useQuery({
     queryKey: ['advisor-affiliates'],
     queryFn: async () => {
-      const { data, error } = await (supabase.from('advisor_affiliates') as any)
+      const { data, error } = await (supabase as any).from('advisor_affiliates')
         .select('*')
         .order('created_at', { ascending: false });
       if (error) throw error;
@@ -178,7 +178,7 @@ function useCompanyAffiliateAssignments() {
   return useQuery({
     queryKey: ['company-affiliate-assignments'],
     queryFn: async () => {
-      const { data, error } = await (supabase.from('company_affiliates') as any)
+      const { data, error } = await (supabase as any).from('company_affiliates')
         .select('company_id, affiliate_id, is_default, active')
         .eq('active', true);
       if (error) throw error;
@@ -212,23 +212,23 @@ export function AdvisorAffiliatesTab() {
 
       let affiliateId = editingId;
       if (editingId) {
-        const { error } = await (supabase.from('advisor_affiliates') as any).update(payload).eq('id', editingId);
+        const { error } = await (supabase as any).from('advisor_affiliates').update(payload).eq('id', editingId);
         if (error) throw error;
       } else {
-        const { data, error } = await (supabase.from('advisor_affiliates') as any).insert(payload).select('id').single();
+        const { data, error } = await (supabase as any).from('advisor_affiliates').insert(payload).select('id').single();
         if (error) throw error;
         affiliateId = data.id;
       }
 
       if (draft.company_id && affiliateId) {
         if (draft.is_default_company_affiliate) {
-          const { error: clearErr } = await (supabase.from('company_affiliates') as any)
+          const { error: clearErr } = await (supabase as any).from('company_affiliates')
             .update({ is_default: false })
             .eq('company_id', draft.company_id)
             .eq('active', true);
           if (clearErr) throw clearErr;
         }
-        const { error: linkErr } = await (supabase.from('company_affiliates') as any).upsert({
+        const { error: linkErr } = await (supabase as any).from('company_affiliates').upsert({
           company_id: draft.company_id,
           affiliate_id: affiliateId,
           is_default: draft.is_default_company_affiliate,

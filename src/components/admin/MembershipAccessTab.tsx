@@ -90,7 +90,7 @@ function useGhlProductRows() {
   return useQuery({
     queryKey: ['ghl-product-tier-map'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('ghl_product_tier_map' as never)
+      const { data, error } = await (supabase as any).from('ghl_product_tier_map')
         .select('*')
         .order('tier')
         .order('billing_interval');
@@ -104,7 +104,7 @@ function useSaveGhlProduct() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (row: GhlProductRow) => {
-      const { error } = await supabase.from('ghl_product_tier_map' as never)
+      const { error } = await (supabase as any).from('ghl_product_tier_map')
         .upsert(row, { onConflict: 'ghl_product_id' });
       if (error) throw error;
     },
@@ -120,7 +120,7 @@ function useDeleteGhlProduct() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from('ghl_product_tier_map' as never).delete().eq('ghl_product_id', id);
+      const { error } = await (supabase as any).from('ghl_product_tier_map').delete().eq('ghl_product_id', id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -487,7 +487,7 @@ export function MembershipAccessTab() {
                 <TierSelect
                   value={newProduct.tier}
                   paidOnly
-                  onChange={(tier) => setNewProduct((p) => ({ ...p, tier }))}
+                  onChange={(tier) => setNewProduct((p) => ({ ...p, tier: tier as GhlProductRow['tier'] }))}
                 />
               </div>
               <div className="space-y-1.5">
@@ -544,7 +544,7 @@ export function MembershipAccessTab() {
                   <TableRow key={row.ghl_product_id}>
                     <TableCell className="font-mono text-xs">{row.ghl_product_id}</TableCell>
                     <TableCell>
-                      <TierSelect value={row.tier} paidOnly onChange={(tier) => saveGhlProduct.mutate({ ...row, tier })} />
+                      <TierSelect value={row.tier} paidOnly onChange={(tier) => saveGhlProduct.mutate({ ...row, tier: tier as GhlProductRow['tier'] })} />
                     </TableCell>
                     <TableCell>
                       <Select
