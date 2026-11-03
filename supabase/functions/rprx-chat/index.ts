@@ -2332,6 +2332,22 @@ serve(async (req) => {
     const { conversation_id, user_message, mode: requestMode, page: requestPage } = validatedInput;
     let conversationId = conversation_id;
 
+    // Ownership check: a supplied conversation must belong to the caller
+    if (conversationId) {
+      const { data: ownedConv } = await supabase
+        .from('conversations')
+        .select('id')
+        .eq('id', conversationId)
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (!ownedConv) {
+        return new Response(
+          JSON.stringify({ error: 'Conversation not found' }),
+          { status: 404, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+        );
+      }
+    }
+
     // Create conversation if needed
     if (!conversationId) {
       const title = user_message.length > 50 ? user_message.substring(0, 47) + '...' : user_message;

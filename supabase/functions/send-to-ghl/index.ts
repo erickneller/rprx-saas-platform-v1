@@ -119,9 +119,14 @@ serve(async (req) => {
       return new Response(JSON.stringify({ error: 'Service configuration error' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     }
 
+    if (!signingSecret) {
+      console.error('Signing secret not configured — refusing request');
+      return new Response(JSON.stringify({ error: 'Service configuration error' }), { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    }
+
     const rawBody = await req.text();
 
-    if (signingSecret) {
+    {
       const signature = req.headers.get('x-signature');
       const timestamp = req.headers.get('x-timestamp');
       if (!signature || !timestamp) {
