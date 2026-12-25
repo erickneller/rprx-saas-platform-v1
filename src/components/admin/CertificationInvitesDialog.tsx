@@ -95,7 +95,7 @@ export function CertificationInvitesDialog() {
       <DialogTrigger asChild>
         <Button variant="outline" size="sm"><Link2 className="mr-2 h-4 w-4" /> Certification invite links</Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+      <DialogContent className="max-h-[85vh] max-w-2xl grid-cols-[minmax(0,1fr)] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Certification invite links</DialogTitle>
           <DialogDescription>
