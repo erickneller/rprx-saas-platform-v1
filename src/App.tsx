@@ -42,6 +42,8 @@ import LandingPage from "@/components/landing/LandingPage";
 import EquityRecapturePage from "./pages/EquityRecapture";
 import Unsubscribe from "./pages/Unsubscribe";
 import OAuthConsent from "./pages/OAuthConsent";
+import Certification from "./pages/Certification";
+import CertificationModule from "./pages/CertificationModule";
 import { WizardGuard } from "@/components/auth/WizardGuard";
 import { UpgradeRouteGuard } from "@/components/auth/UpgradeRouteGuard";
 import { UpgradeGateProvider } from "@/contexts/UpgradeGateContext";
@@ -114,6 +116,8 @@ const App = () => (
             <Route path="/calculators/equity-recapture" element={<ProtectedRoute><WizardGuard><EquityRecapturePage /></WizardGuard></ProtectedRoute>} />
           </Route>
           <Route path="/rprx-w2" element={<RprxW2 />} />
+          <Route path="/certification" element={<ProtectedRoute><WizardGuard><Certification /></WizardGuard></ProtectedRoute>} />
+          <Route path="/certification/module/:moduleId" element={<ProtectedRoute><WizardGuard><CertificationModule /></WizardGuard></ProtectedRoute>} />
           <Route path="/help" element={<ProtectedRoute><WizardGuard><Help /></WizardGuard></ProtectedRoute>} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
