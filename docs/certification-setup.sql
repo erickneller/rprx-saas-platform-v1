@@ -1,6 +1,30 @@
 -- RPRx Certified Advisor certification: tables, access rules and grading
 -- Safe to run more than once.
 
+-- Approval is explicit, including for administrators taking the course.
+CREATE TABLE IF NOT EXISTS public.certification_access (
+  user_id uuid PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  approved_at timestamptz NOT NULL DEFAULT now()
+);
+GRANT SELECT, INSERT, DELETE ON public.certification_access TO authenticated;
+GRANT ALL ON public.certification_access TO service_role;
+ALTER TABLE public.certification_access ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Read certification approvals" ON public.certification_access;
+CREATE POLICY "Read certification approvals" ON public.certification_access
+  FOR SELECT TO authenticated USING (user_id = auth.uid() OR public.has_role(auth.uid(), 'admin'));
+DROP POLICY IF EXISTS "Admins approve certification" ON public.certification_access;
+CREATE POLICY "Admins approve certification" ON public.certification_access
+  FOR INSERT TO authenticated WITH CHECK (public.has_role(auth.uid(), 'admin'));
+DROP POLICY IF EXISTS "Admins revoke certification" ON public.certification_access;
+CREATE POLICY "Admins revoke certification" ON public.certification_access
+  FOR DELETE TO authenticated USING (public.has_role(auth.uid(), 'admin'));
+
+CREATE OR REPLACE FUNCTION public.has_certification_access()
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
+AS $$ SELECT EXISTS (SELECT 1 FROM public.certification_access WHERE user_id = auth.uid()) $$;
+REVOKE ALL ON FUNCTION public.has_certification_access() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.has_certification_access() TO authenticated, service_role;
+
 -- 1. Progress through the modules (one row per person)
 CREATE TABLE IF NOT EXISTS public.certification_progress (
   user_id uuid PRIMARY KEY,
@@ -16,13 +40,13 @@ ALTER TABLE public.certification_progress ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Users read own certification progress" ON public.certification_progress;
 CREATE POLICY "Users read own certification progress" ON public.certification_progress
   FOR SELECT TO authenticated
-  USING (auth.uid() = user_id OR public.has_role(auth.uid(), 'admin'));
+  USING ((auth.uid() = user_id AND public.has_certification_access()) OR public.has_role(auth.uid(), 'admin'));
 DROP POLICY IF EXISTS "Users start own certification progress" ON public.certification_progress;
 CREATE POLICY "Users start own certification progress" ON public.certification_progress
-  FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
+  FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id AND public.has_certification_access());
 DROP POLICY IF EXISTS "Users update own certification progress" ON public.certification_progress;
 CREATE POLICY "Users update own certification progress" ON public.certification_progress
-  FOR UPDATE TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+  FOR UPDATE TO authenticated USING (auth.uid() = user_id AND public.has_certification_access()) WITH CHECK (auth.uid() = user_id AND public.has_certification_access());
 
 -- 2. Assessment attempts (written only by the grading function below)
 CREATE TABLE IF NOT EXISTS public.certification_attempts (
@@ -41,7 +65,7 @@ ALTER TABLE public.certification_attempts ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Users read own certification attempts" ON public.certification_attempts;
 CREATE POLICY "Users read own certification attempts" ON public.certification_attempts
   FOR SELECT TO authenticated
-  USING (auth.uid() = user_id OR public.has_role(auth.uid(), 'admin'));
+  USING ((auth.uid() = user_id AND public.has_certification_access()) OR public.has_role(auth.uid(), 'admin'));
 
 -- 3. Certificates (written only by the grading function below)
 CREATE TABLE IF NOT EXISTS public.advisor_certificates (
@@ -61,7 +85,7 @@ ALTER TABLE public.advisor_certificates ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Users read own advisor certificates" ON public.advisor_certificates;
 CREATE POLICY "Users read own advisor certificates" ON public.advisor_certificates
   FOR SELECT TO authenticated
-  USING (auth.uid() = user_id OR public.has_role(auth.uid(), 'admin'));
+  USING ((auth.uid() = user_id AND public.has_certification_access()) OR public.has_role(auth.uid(), 'admin'));
 
 -- 4. Grade an assessment and, on a pass, issue a certificate valid for 12 months.
 --    p_answers maps scenario id -> chosen letter, e.g. {"3":"C","7":"A", ...} (exactly 10).
@@ -83,6 +107,10 @@ DECLARE
 BEGIN
   IF v_uid IS NULL THEN
     RAISE EXCEPTION 'Not signed in' USING ERRCODE = '42501';
+  END IF;
+
+  IF NOT public.has_certification_access() THEN
+    RAISE EXCEPTION 'Certification approval required' USING ERRCODE = '42501';
   END IF;
 
   IF p_answers IS NULL OR jsonb_typeof(p_answers) <> 'object' THEN

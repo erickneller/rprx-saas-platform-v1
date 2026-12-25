@@ -4,6 +4,7 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { GamificationScoreCard } from "@/components/gamification/GamificationScoreCard";
 import { StreakCounter } from "@/components/gamification/StreakCounter";
 import { useAdmin } from "@/hooks/useAdmin";
+import { useCertificationAccess } from '@/hooks/useCertificationAccess';
 import { useLibraryAdmin } from "@/hooks/useLibraryAdmin";
 import { useFeatureFlag } from "@/hooks/useFeatureFlag";
 import { useCompany } from "@/hooks/useCompany";
@@ -123,6 +124,7 @@ export function AppSidebar() {
   const { state } = useSidebar();
   const isCollapsed = state === "collapsed";
   const { isAdmin } = useAdmin();
+  const { approved: certificationApproved } = useCertificationAccess();
   const { isLibraryAdmin } = useLibraryAdmin();
   const { enabled: chatEnabled } = useFeatureFlag('chat_enabled');
   const { enabled: streakSidebarVisible } = useFeatureFlag('streak_visible');
@@ -145,6 +147,7 @@ export function AppSidebar() {
   };
 
   const showItem = (item: NavConfigRow) => {
+    if (/^\/certification(?:[/?#]|$)/.test(item.url || '') && !certificationApproved) return false;
     if (!isVisible(item.id)) return false;
     const gate = FEATURE_GATED[item.id];
     if (gate && !gate({ chatEnabled })) return false;

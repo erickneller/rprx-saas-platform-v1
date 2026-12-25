@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
+import { useCertificationAccess } from '@/hooks/useCertificationAccess';
 import type { AdvisorRole } from '@/lib/certification/modules';
 import type { CertificateRecord } from '@/lib/certification/pdf';
 
@@ -24,10 +25,11 @@ export function useCertification() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const userId = user?.id;
+  const { approved } = useCertificationAccess();
 
   const progressQuery = useQuery({
     queryKey: ['certification-progress', userId],
-    enabled: !!userId,
+    enabled: !!userId && approved,
     queryFn: async (): Promise<CertificationProgress> => {
       const { data, error } = await db
         .from('certification_progress')
@@ -41,7 +43,7 @@ export function useCertification() {
 
   const certificateQuery = useQuery({
     queryKey: ['advisor-certificate', userId],
-    enabled: !!userId,
+    enabled: !!userId && approved,
     queryFn: async (): Promise<CertificateRecord | null> => {
       const { data, error } = await db
         .from('advisor_certificates')
@@ -58,6 +60,7 @@ export function useCertification() {
   const saveProgress = useMutation({
     mutationFn: async (patch: Partial<CertificationProgress>) => {
       if (!userId) throw new Error('Not signed in');
+      if (!approved) throw new Error('Certification approval required');
       const { error } = await db
         .from('certification_progress')
         .upsert({ user_id: userId, ...patch, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
@@ -76,6 +79,7 @@ export function useCertification() {
 
   const submitAssessment = useMutation({
     mutationFn: async (answers: Record<number, string>): Promise<AssessmentResult> => {
+      if (!approved) throw new Error('Certification approval required');
       const { data, error } = await db.rpc('submit_certification_assessment', { p_answers: answers });
       if (error) throw error;
       return data as AssessmentResult;

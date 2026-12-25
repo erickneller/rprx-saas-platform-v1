@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Loader2, MoreHorizontal, ShieldCheck, ShieldOff, KeyRound, Lock, Unlock, Trash2, Search, Eye, Library as LibraryIcon, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { CertificationApprovalButton } from './CertificationApprovalButton';
 
 interface AdminUser {
   id: string;
@@ -363,6 +364,7 @@ export function UsersTab() {
               <TableHead>Status</TableHead>
               <TableHead>Role</TableHead>
               <TableHead>Tier</TableHead>
+              <TableHead>Certification</TableHead>
               <TableHead className="w-12">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -424,6 +426,9 @@ export function UsersTab() {
                         </SelectContent>
                       </Select>
                     </div>
+                  </TableCell>
+                  <TableCell onClick={(e) => e.stopPropagation()}>
+                    <CertificationApprovalButton userId={u.id} name={u.email} />
                   </TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <DropdownMenu>
@@ -496,7 +501,7 @@ export function UsersTab() {
             })}
             {filtered.length === 0 && (
               <TableRow>
-                <TableCell colSpan={10} className="text-center py-8 text-muted-foreground">
+                <TableCell colSpan={11} className="text-center py-8 text-muted-foreground">
                   No users found.
                 </TableCell>
               </TableRow>
