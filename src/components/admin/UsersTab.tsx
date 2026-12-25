@@ -16,6 +16,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Loader2, MoreHorizontal, ShieldCheck, ShieldOff, KeyRound, Lock, Unlock, Trash2, Search, Eye, Library as LibraryIcon, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { CertificationApprovalButton } from './CertificationApprovalButton';
+import { CertificationInvitesDialog } from './CertificationInvitesDialog';
 
 interface AdminUser {
   id: string;
@@ -316,6 +317,7 @@ export function UsersTab() {
           </SelectContent>
         </Select>
         <span className="text-sm text-muted-foreground">{filtered.length} user{filtered.length !== 1 ? 's' : ''}</span>
+        <CertificationInvitesDialog />
       </div>
 
       {/* Bulk action bar */}

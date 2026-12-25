@@ -17,6 +17,9 @@ const ALLOWED_PATHS = [
   '/auth',
   '/auth/callback',
   '/reset-password',
+  // Invited advisors start with certification before the profile wizard;
+  // access itself is still decided by CertificationAccessGuard.
+  '/certification',
 ];
 
 interface WizardGuardProps {

@@ -44,6 +44,7 @@ import Unsubscribe from "./pages/Unsubscribe";
 import OAuthConsent from "./pages/OAuthConsent";
 import Certification from "./pages/Certification";
 import CertificationModule from "./pages/CertificationModule";
+import CertificationInvite from "./pages/CertificationInvite";
 import { CertificationAccessGuard } from '@/components/certification/CertificationAccessGuard';
 import { WizardGuard } from "@/components/auth/WizardGuard";
 import { UpgradeRouteGuard } from "@/components/auth/UpgradeRouteGuard";
@@ -117,6 +118,8 @@ const App = () => (
             <Route path="/calculators/equity-recapture" element={<ProtectedRoute><WizardGuard><EquityRecapturePage /></WizardGuard></ProtectedRoute>} />
           </Route>
           <Route path="/rprx-w2" element={<RprxW2 />} />
+          {/* Invitation link — public; handles sign-up and approval inline */}
+          <Route path="/certification/invite/:token" element={<CertificationInvite />} />
           <Route path="/certification" element={<ProtectedRoute><WizardGuard><CertificationAccessGuard><Certification /></CertificationAccessGuard></WizardGuard></ProtectedRoute>} />
           <Route path="/certification/module/:moduleId" element={<ProtectedRoute><WizardGuard><CertificationAccessGuard><CertificationModule /></CertificationAccessGuard></WizardGuard></ProtectedRoute>} />
           <Route path="/help" element={<ProtectedRoute><WizardGuard><Help /></WizardGuard></ProtectedRoute>} />

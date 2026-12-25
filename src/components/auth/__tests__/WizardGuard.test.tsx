@@ -58,6 +58,14 @@ function renderAt(path: string) {
             </WizardGuard>
           }
         />
+        <Route
+          path="/certification"
+          element={
+            <WizardGuard>
+              <div>CERTIFICATION PAGE</div>
+            </WizardGuard>
+          }
+        />
         <Route path="/intro" element={<div>INTRO PAGE</div>} />
         <Route path="/company-start" element={<div>COMPANY START PAGE</div>} />
         <Route path="/assessment" element={<div>ASSESSMENT PAGE</div>} />
@@ -89,6 +97,14 @@ describe('WizardGuard', () => {
 
     renderAt('/dashboard');
     expect(screen.getByText('WIZARD PAGE')).toBeTruthy();
+  });
+
+  it('lets an invited advisor start with certification before the profile wizard', () => {
+    profileState.profile = { onboarding_completed: false, company_id: null };
+    profileState.isProfileComplete = false;
+
+    renderAt('/certification');
+    expect(screen.getByText('CERTIFICATION PAGE')).toBeTruthy();
   });
 
   it('does NOT redirect when the company override is a dashboard preset', () => {

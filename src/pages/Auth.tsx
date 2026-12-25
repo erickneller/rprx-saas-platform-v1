@@ -125,6 +125,9 @@ const Auth = () => {
     }
 
     setIsSubmitting(true);
+    // Read the destination now: once the session listener navigates away,
+    // the address bar no longer carries ?next= and we would fall back to "/".
+    const destination = getAssessmentGateDestination();
 
     try {
       if (mode === 'login') {
@@ -151,7 +154,7 @@ const Auth = () => {
           const { data: { session } } = await supabase.auth.getSession();
           if (session) {
             justSignedUp.current = true;
-            navigate(getAssessmentGateDestination(), { replace: true });
+            navigate(destination, { replace: true });
             return;
           }
 

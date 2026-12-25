@@ -195,3 +195,94 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.submit_certification_assessment(jsonb) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.submit_certification_assessment(jsonb) TO authenticated;
+
+-- 5. Personal invitation links. An administrator creates a link for one email
+--    address; when the account with that confirmed email opens it, the account
+--    is approved for certification. Links stop working after 30 days.
+CREATE TABLE IF NOT EXISTS public.certification_invites (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  token text NOT NULL UNIQUE DEFAULT replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''),
+  email text NOT NULL CHECK (email = lower(btrim(email)) AND length(email) <= 320 AND email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
+  created_by uuid DEFAULT auth.uid(),
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL DEFAULT (now() + interval '30 days'),
+  redeemed_by uuid,
+  redeemed_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS certification_invites_email_idx ON public.certification_invites (email);
+REVOKE ALL ON public.certification_invites FROM PUBLIC, anon;
+GRANT SELECT, INSERT, DELETE ON public.certification_invites TO authenticated;
+GRANT ALL ON public.certification_invites TO service_role;
+ALTER TABLE public.certification_invites ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Admins read certification invites" ON public.certification_invites;
+CREATE POLICY "Admins read certification invites" ON public.certification_invites
+  FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'));
+DROP POLICY IF EXISTS "Admins create certification invites" ON public.certification_invites;
+CREATE POLICY "Admins create certification invites" ON public.certification_invites
+  FOR INSERT TO authenticated
+  WITH CHECK (public.has_role(auth.uid(), 'admin') AND redeemed_by IS NULL AND redeemed_at IS NULL);
+DROP POLICY IF EXISTS "Admins delete certification invites" ON public.certification_invites;
+CREATE POLICY "Admins delete certification invites" ON public.certification_invites
+  FOR DELETE TO authenticated USING (public.has_role(auth.uid(), 'admin'));
+
+-- Tells a visitor who is not signed in yet whether the link can still be used.
+-- Returns only 'valid', 'expired' or 'invalid' — never the email it was made for.
+CREATE OR REPLACE FUNCTION public.certification_invite_status(p_token text)
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT COALESCE(
+    (SELECT CASE WHEN redeemed_at IS NULL AND expires_at <= now() THEN 'expired' ELSE 'valid' END
+     FROM public.certification_invites WHERE token = p_token),
+    'invalid')
+$$;
+REVOKE ALL ON FUNCTION public.certification_invite_status(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.certification_invite_status(text) TO anon, authenticated, service_role;
+
+-- Approves the signed-in account when the link was created for its confirmed email.
+CREATE OR REPLACE FUNCTION public.redeem_certification_invite(p_token text)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid uuid := auth.uid();
+  v_invite public.certification_invites;
+  v_email text;
+  v_confirmed timestamptz;
+BEGIN
+  IF v_uid IS NULL THEN
+    RAISE EXCEPTION 'Not signed in' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT * INTO v_invite FROM public.certification_invites WHERE token = p_token FOR UPDATE;
+  IF v_invite.id IS NULL THEN
+    RETURN 'invalid';
+  END IF;
+
+  SELECT lower(btrim(email)), email_confirmed_at INTO v_email, v_confirmed FROM auth.users WHERE id = v_uid;
+  IF v_email IS NULL OR v_email <> v_invite.email THEN
+    RETURN 'wrong_email';
+  END IF;
+  IF v_confirmed IS NULL THEN
+    RETURN 'email_not_confirmed';
+  END IF;
+
+  -- A used link never approves again, so revoking access stays revoked.
+  IF v_invite.redeemed_at IS NOT NULL THEN
+    RETURN CASE WHEN public.has_certification_access() THEN 'ok' ELSE 'used' END;
+  END IF;
+  IF v_invite.expires_at <= now() THEN
+    RETURN 'expired';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.profiles WHERE id = v_uid) THEN
+    RETURN 'profile_missing';
+  END IF;
+
+  INSERT INTO public.certification_access (user_id) VALUES (v_uid) ON CONFLICT (user_id) DO NOTHING;
+  UPDATE public.certification_invites SET redeemed_by = v_uid, redeemed_at = now() WHERE id = v_invite.id;
+  RETURN 'ok';
+END;
+$$;
+REVOKE ALL ON FUNCTION public.redeem_certification_invite(text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.redeem_certification_invite(text) TO authenticated;

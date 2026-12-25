@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { formatPhone, isValidUSPhone } from '@/lib/phoneFormat';
+import { getAuthPageDestination } from '@/lib/authRedirect';
 
 const CompletePhone = () => {
   const navigate = useNavigate();
@@ -19,7 +20,7 @@ const CompletePhone = () => {
 
   // If profile already has phone, redirect away
   if (profile?.phone?.trim()) {
-    navigate('/', { replace: true });
+    navigate(getAuthPageDestination('/'), { replace: true });
     return null;
   }
 
@@ -34,7 +35,7 @@ const CompletePhone = () => {
     setIsSubmitting(true);
     try {
       await updateProfile.mutateAsync({ phone });
-      navigate('/', { replace: true });
+      navigate(getAuthPageDestination('/'), { replace: true });
     } catch (err: any) {
       setError(err?.message || 'Failed to save phone number. Please try again.');
     } finally {
