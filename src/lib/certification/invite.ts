@@ -24,6 +24,23 @@ export function buildCertificationInviteUrl(token: string) {
   return new URL(certificationInvitePath(token), PRODUCTION_ORIGIN).toString();
 }
 
+export function buildCertificationFormUrl(token: string) {
+  // Fragment credentials are not sent in page requests or Referer headers.
+  return `${PRODUCTION_ORIGIN}/certification/invite-form#key=${token}`;
+}
+
+export function readCertificationFormToken(hash: string): string | null {
+  const value = new URLSearchParams(hash.replace(/^#/, '')).get('key');
+  return value && /^[a-f0-9]{64}$/.test(value) ? value : null;
+}
+
+export function certificationInviteEmail(email: string, token: string) {
+  return {
+    subject: 'Your invitation to become an RPRx Certified Advisor',
+    body: `Hi,\n\nYou're invited to become an RPRx Certified Advisor!\n\nUse your personal link below to create a free account or sign in with ${email}. You'll go straight to the certification to get started.\n\n${buildCertificationInviteUrl(token)}\n\nThis link is valid for 30 days from creation and works only with your email address. If prompted, please confirm your email to continue.\n\nLooking forward to having you join us!`,
+  };
+}
+
 export function normalizeInviteEmail(value: string) {
   return value.trim().toLowerCase();
 }

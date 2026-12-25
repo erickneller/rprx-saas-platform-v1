@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCertificationInviteUrl, inviteListStatus, isInviteEmail, isInviteToken, normalizeInviteEmail } from './invite';
+import { buildCertificationFormUrl, buildCertificationInviteUrl, certificationInviteEmail, inviteListStatus, isInviteEmail, isInviteToken, normalizeInviteEmail, readCertificationFormToken } from './invite';
 
 const token = 'a'.repeat(64);
 
@@ -10,6 +10,21 @@ describe('certification invitation links', () => {
   it('rejects anything that is not an invitation token', () => {
     expect(isInviteToken(token)).toBe(true);
     for (const bad of ['', undefined, 'abc', '../admin', `${token}?x=1`, 'Z'.repeat(64)]) expect(isInviteToken(bad)).toBe(false);
+  });
+  it('keeps private form credentials out of the request URL and requires a complete key', () => {
+    const url = new URL(buildCertificationFormUrl(token));
+    expect(url.pathname).toBe('/certification/invite-form');
+    expect(url.search).toBe('');
+    expect(readCertificationFormToken(url.hash)).toBe(token);
+    for (const bad of ['', '#key=abc', '#key=' + 'Z'.repeat(64), '#key=' + 'a'.repeat(128)]) {
+      expect(readCertificationFormToken(bad)).toBeNull();
+    }
+  });
+  it('creates the same copyable email for both invitation forms', () => {
+    const draft = certificationInviteEmail('pat@example.com', token);
+    expect(draft.body).toContain(buildCertificationInviteUrl(token));
+    expect(draft.body).toContain('sign in with pat@example.com');
+    expect(draft.body).toContain('create a free account');
   });
   it('ties a link to one email address, compared without case or spaces', () => {
     expect(normalizeInviteEmail('  Pat@Example.COM ')).toBe('pat@example.com');

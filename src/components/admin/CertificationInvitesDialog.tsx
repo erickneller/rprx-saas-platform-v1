@@ -6,10 +6,11 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { buildCertificationInviteUrl, inviteListStatus, isInviteEmail, normalizeInviteEmail } from '@/lib/certification/invite';
+import { InvitationDraft } from '@/components/certification/InvitationDraft';
+import { CertificationFormLinks } from './CertificationFormLinks';
 
 interface InviteRow {
   id: string;
@@ -28,18 +29,6 @@ export function CertificationInvitesDialog() {
   const [email, setEmail] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [generatedInvite, setGeneratedInvite] = useState<InviteRow | null>(null);
-  const subject = 'Your invitation to become an RPRx Certified Advisor';
-  const generatedLink = generatedInvite ? buildCertificationInviteUrl(generatedInvite.token) : '';
-  const emailBody = generatedInvite ? `Hi,\n\nYou're invited to become an RPRx Certified Advisor!\n\nUse your personal link below to create a free account or sign in with ${generatedInvite.email}. You'll go straight to the certification to get started.\n\n${generatedLink}\n\nThis link is valid for 30 days from creation and works only with your email address. If prompted, please confirm your email to continue.\n\nLooking forward to having you join us!` : '';
-
-  const copyEmail = async () => {
-    try {
-      await navigator.clipboard.writeText(`Subject: ${subject}\n\n${emailBody}`);
-      toast.success('Email copied — paste it into your email');
-    } catch {
-      toast.error('Could not copy. Select the email message and copy it manually.');
-    }
-  };
 
   const invites = useQuery({
     queryKey: KEY,
@@ -139,33 +128,9 @@ export function CertificationInvitesDialog() {
           {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
         </form>
 
-        {generatedInvite && (
-          <section aria-label="Ready-to-send invitation" className="min-w-0 space-y-3 rounded-lg border bg-muted/30 p-4">
-            <div role="status" className="space-y-1">
-              <h3 className="font-semibold">Your invitation is ready</h3>
-              <p className="break-all text-sm text-muted-foreground">To: {generatedInvite.email}</p>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="cert-generated-link">Invitation link</Label>
-              <Input id="cert-generated-link" value={generatedLink} readOnly onFocus={(e) => e.target.select()} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="cert-email-subject">Email subject</Label>
-              <Input id="cert-email-subject" value={subject} readOnly onFocus={(e) => e.target.select()} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="cert-email-message">Email message</Label>
-              <Textarea id="cert-email-message" value={emailBody} readOnly rows={12} onFocus={(e) => e.target.select()} />
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={copyEmail} className="bg-accent text-accent-foreground hover:bg-accent/90">
-                <Copy className="mr-2 h-4 w-4" /> Copy email
-              </Button>
-              <Button variant="outline" onClick={() => copy(generatedInvite.token)}>Copy link only</Button>
-            </div>
-            <p className="text-xs text-muted-foreground">Copy email includes the subject and message. Paste them into your email and send to the address above. Nothing is sent automatically.</p>
-          </section>
-        )}
+        {generatedInvite && <InvitationDraft invite={generatedInvite} />}
+
+        <CertificationFormLinks />
 
         {invites.isLoading ? (
           <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
