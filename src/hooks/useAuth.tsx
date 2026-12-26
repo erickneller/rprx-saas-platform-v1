@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
-import { getAuthCallbackUrl, getAuthPageDestination } from '@/lib/authRedirect';
+import { clearOAuthDestination, finishOAuthReturn, getAuthCallbackUrl, getAuthPageDestination, isStrayOAuthReturn, rememberOAuthDestination } from '@/lib/authRedirect';
 
 interface AuthContextValue {
   user: User | null;
@@ -27,6 +27,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(s);
       setUser(s?.user ?? null);
       setLoading(false);
+      // Google sent the popup back to a page other than the callback page:
+      // still hand the sign-in back to the window that started it.
+      if (event === 'SIGNED_IN' && s && isStrayOAuthReturn()) {
+        finishOAuthReturn((path) => window.location.replace(path));
+      }
       if (event === 'PASSWORD_RECOVERY' && window.location.pathname !== '/reset-password') {
         window.location.replace('/reset-password');
       }
@@ -73,6 +78,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       if (error) return { error };
       if (data?.url) {
+        // The page to open afterwards (an invitation, for example) is kept
+        // in storage: the return address itself must stay fixed.
+        rememberOAuthDestination(getAuthPageDestination('/'));
         const popup = window.open(data.url, 'google-oauth', 'width=500,height=600');
         if (!popup) {
           return { error: { message: 'Please allow popups for this site to sign in with Google, then try again.' } as any };
@@ -91,6 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (event.data?.type !== 'oauth-complete') return;
             cleanup();
             popup?.close();
+            clearOAuthDestination();
             resolve({ error: null });
             window.location.reload();
           };
@@ -100,6 +109,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             cleanup();
             popup?.close();
             localStorage.removeItem('oauth-complete');
+            clearOAuthDestination();
             resolve({ error: null });
             window.location.reload();
           };

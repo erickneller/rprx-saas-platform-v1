@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import { getAuthPageDestination } from '@/lib/authRedirect';
+import { finishOAuthReturn } from '@/lib/authRedirect';
 
 const AuthCallback = () => {
   const navigate = useNavigate();
@@ -22,21 +22,11 @@ const AuthCallback = () => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       (event, session) => {
         if (handled.current) return;
-        if (event === 'SIGNED_IN' && session) {
+        if ((event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && session) {
           handled.current = true;
           // Always try to claim any pending GHL purchase tied to this email
           claimPending().finally(() => {
-            // Signal parent window (popup flow)
-            localStorage.setItem('oauth-complete', Date.now().toString());
-            if (window.opener) {
-              window.opener.postMessage(
-                { type: 'oauth-complete' },
-                window.location.origin
-              );
-              window.close();
-            } else {
-              navigate(getAuthPageDestination('/'), { replace: true });
-            }
+            finishOAuthReturn((path) => navigate(path, { replace: true }));
           });
         }
       }
