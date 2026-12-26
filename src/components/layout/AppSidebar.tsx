@@ -1,4 +1,4 @@
-import { Phone, Building2, Shield, Lock, Library as LibraryIcon, LifeBuoy } from "lucide-react";
+import { Phone, Building2, Shield, Lock, Library as LibraryIcon, LifeBuoy, Award } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useSidebar } from "@/components/ui/sidebar";
 import { GamificationScoreCard } from "@/components/gamification/GamificationScoreCard";
@@ -148,6 +148,8 @@ export function AppSidebar() {
 
   const showItem = (item: NavConfigRow) => {
     if (/^\/certification(?:[/?#]|$)/.test(item.url || '') && !certificationApproved) return false;
+    // The permanent approval-only shortcut below replaces configured overview links.
+    if (item.link_type === 'route' && /^\/certification\/?(?:[?#]|$)/.test(item.url || '')) return false;
     if (!isVisible(item.id)) return false;
     const gate = FEATURE_GATED[item.id];
     if (gate && !gate({ chatEnabled })) return false;
@@ -195,6 +197,27 @@ export function AppSidebar() {
             </SidebarGroup>
           );
         })}
+
+        {certificationApproved && (
+          <SidebarGroup>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild tooltip="Advisor Certification">
+                    <NavLink
+                      to="/certification"
+                      className="flex items-center gap-3 rounded-md px-3 py-2 text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+                      activeClassName="bg-sidebar-primary text-sidebar-primary-foreground font-medium"
+                    >
+                      <Award className="h-5 w-5 shrink-0" />
+                      <span className={isCollapsed ? "sr-only" : "text-sm"}>Advisor Certification</span>
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
 
         {/* Advisor CTA */}
         {advisorEnabled && isVisible('item:advisor_link') && (
