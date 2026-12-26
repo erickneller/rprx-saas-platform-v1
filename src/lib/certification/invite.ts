@@ -50,6 +50,14 @@ export function isInviteEmail(value: string) {
   return email.length <= 320 && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email);
 }
 
+export type FormLinkListStatus = 'Revoked' | 'Expired' | 'Active';
+
+export function formLinkListStatus(link: { revoked_at: string | null; expires_at: string | null }, now = new Date()): FormLinkListStatus {
+  if (link.revoked_at) return 'Revoked';
+  if (link.expires_at && new Date(link.expires_at).getTime() <= now.getTime()) return 'Expired';
+  return 'Active';
+}
+
 export type InviteListStatus = 'Used' | 'Expired' | 'Waiting';
 
 export function inviteListStatus(invite: { redeemed_at: string | null; expires_at: string }, now = new Date()): InviteListStatus {

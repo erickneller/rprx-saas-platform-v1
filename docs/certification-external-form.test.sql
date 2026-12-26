@@ -20,10 +20,13 @@ END $$;
 SET request.uid = '22222222-2222-2222-2222-222222222222';
 INSERT INTO form_test VALUES ('active', public.create_certification_form_link());
 INSERT INTO form_test VALUES ('expired', public.create_certification_form_link());
-INSERT INTO form_test VALUES ('revoke', public.create_certification_form_link());
+INSERT INTO form_test VALUES ('never', public.create_certification_form_link(true));
+INSERT INTO form_test VALUES ('revoke', public.create_certification_form_link(true));
 DO $$ BEGIN
   IF (SELECT length(data->>'token') FROM form_test WHERE k='active') <> 64 THEN RAISE EXCEPTION 'Weak credential'; END IF;
   IF (SELECT (data->>'expires_at')::timestamptz FROM form_test WHERE k='active') <> now() + interval '7 days' THEN RAISE EXCEPTION 'Not seven days'; END IF;
+  IF (SELECT data->>'expires_at' FROM form_test WHERE k='never') IS NOT NULL THEN RAISE EXCEPTION 'Non-expiring link has an expiry'; END IF;
+  IF NOT EXISTS(SELECT 1 FROM public.certification_form_links WHERE id=(SELECT (data->>'id')::uuid FROM form_test WHERE k='never') AND expires_at IS NULL) THEN RAISE EXCEPTION 'Non-expiring link not stored'; END IF;
   IF EXISTS(SELECT 1 FROM public.certification_form_links l JOIN form_test t ON l.token_hash=t.data->>'token') THEN RAISE EXCEPTION 'Raw credential stored'; END IF;
   BEGIN UPDATE public.certification_form_links SET expires_at=now() + interval '1 year'; RAISE EXCEPTION 'Direct link edit allowed';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
@@ -31,6 +34,8 @@ END $$;
 RESET ROLE;
 UPDATE public.certification_form_links SET expires_at=now() - interval '1 second'
   WHERE id=(SELECT (data->>'id')::uuid FROM form_test WHERE k='expired');
+UPDATE public.certification_form_links SET created_at=now() - interval '10 years'
+  WHERE id=(SELECT (data->>'id')::uuid FROM form_test WHERE k='never');
 
 SET ROLE anon;
 SET request.uid = '';
@@ -44,6 +49,7 @@ DO $$ DECLARE token text := (SELECT data->>'token' FROM form_test WHERE k='activ
   BEGIN PERFORM 1 FROM public.certification_invites; RAISE EXCEPTION 'Anon read invite history';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   IF public.certification_form_link_status(token) <> 'valid' THEN RAISE EXCEPTION 'Valid status failed'; END IF;
+  IF public.certification_form_link_status((SELECT data->>'token' FROM form_test WHERE k='never')) <> 'valid' THEN RAISE EXCEPTION 'Non-expiring status failed'; END IF;
   IF public.certification_form_link_status(NULL) <> 'invalid' OR public.certification_form_link_status(repeat('0',64)) <> 'invalid' THEN RAISE EXCEPTION 'Invalid status failed'; END IF;
   IF public.certification_form_link_status((SELECT data->>'token' FROM form_test WHERE k='expired')) <> 'expired' THEN RAISE EXCEPTION 'Expired status failed'; END IF;
   BEGIN PERFORM public.create_certification_invite_from_form(NULL, 'ada@example.com'); RAISE EXCEPTION 'Missing credential accepted';
@@ -54,7 +60,7 @@ DO $$ DECLARE token text := (SELECT data->>'token' FROM form_test WHERE k='activ
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM public.create_certification_invite_from_form(token, 'not-an-email'); RAISE EXCEPTION 'Invalid email accepted';
   EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
-  result := public.create_certification_invite_from_form(token, '  Ada@Example.COM ');
+  result := public.create_certification_invite_from_form((SELECT data->>'token' FROM form_test WHERE k='never'), '  Ada@Example.COM ');
   IF result->>'email' <> 'ada@example.com' OR length(result->>'token') <> 64 THEN RAISE EXCEPTION 'Personal invite creation failed'; END IF;
   IF (result->>'expires_at')::timestamptz <> now() + interval '30 days' THEN RAISE EXCEPTION 'Recipient validity changed'; END IF;
   INSERT INTO form_test VALUES ('invite', result);

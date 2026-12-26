@@ -6,9 +6,10 @@ CREATE TABLE IF NOT EXISTS public.certification_form_links (
   token_hash text NOT NULL UNIQUE CHECK (token_hash ~ '^[a-f0-9]{64}$'),
   created_by uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   created_at timestamptz NOT NULL DEFAULT now(),
-  expires_at timestamptz NOT NULL DEFAULT (now() + interval '7 days'),
+  expires_at timestamptz DEFAULT (now() + interval '7 days'),
   revoked_at timestamptz
 );
+ALTER TABLE public.certification_form_links ALTER COLUMN expires_at DROP NOT NULL;
 CREATE INDEX IF NOT EXISTS certification_form_links_creator_idx ON public.certification_form_links(created_by);
 REVOKE ALL ON public.certification_form_links FROM PUBLIC, anon, authenticated;
 GRANT SELECT ON public.certification_form_links TO authenticated;
@@ -18,7 +19,8 @@ DROP POLICY IF EXISTS "Admins read certification form links" ON public.certifica
 CREATE POLICY "Admins read certification form links" ON public.certification_form_links
   FOR SELECT TO authenticated USING (public.has_role(auth.uid(), 'admin'));
 
-CREATE OR REPLACE FUNCTION public.create_certification_form_link()
+DROP FUNCTION IF EXISTS public.create_certification_form_link();
+CREATE OR REPLACE FUNCTION public.create_certification_form_link(p_never_expires boolean DEFAULT false)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
 AS $$
 DECLARE
@@ -28,13 +30,15 @@ BEGIN
   IF auth.uid() IS NULL OR public.has_role(auth.uid(), 'admin') IS NOT TRUE THEN
     RAISE EXCEPTION 'Admin access required' USING ERRCODE = '42501';
   END IF;
-  INSERT INTO public.certification_form_links(token_hash, created_by)
-    VALUES (encode(sha256(convert_to(v_token, 'UTF8')), 'hex'), auth.uid()) RETURNING * INTO v_link;
+  INSERT INTO public.certification_form_links(token_hash, created_by, expires_at)
+    VALUES (encode(sha256(convert_to(v_token, 'UTF8')), 'hex'), auth.uid(),
+      CASE WHEN COALESCE(p_never_expires, false) THEN NULL ELSE now() + interval '7 days' END)
+    RETURNING * INTO v_link;
   RETURN jsonb_build_object('id', v_link.id, 'token', v_token, 'expires_at', v_link.expires_at);
 END;
 $$;
-REVOKE ALL ON FUNCTION public.create_certification_form_link() FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.create_certification_form_link() TO authenticated;
+REVOKE ALL ON FUNCTION public.create_certification_form_link(boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.create_certification_form_link(boolean) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.revoke_certification_form_link(p_id uuid)
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public
@@ -60,7 +64,7 @@ BEGIN
     WHERE token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex');
   IF v_link.id IS NULL OR v_link.revoked_at IS NOT NULL
     OR public.has_role(v_link.created_by, 'admin') IS NOT TRUE THEN RETURN 'invalid'; END IF;
-  IF v_link.expires_at <= now() THEN RETURN 'expired'; END IF;
+  IF v_link.expires_at IS NOT NULL AND v_link.expires_at <= now() THEN RETURN 'expired'; END IF;
   RETURN 'valid';
 END;
 $$;
@@ -83,7 +87,8 @@ BEGIN
   -- Serialize with revocation: a request starting after revocation cannot create.
   SELECT * INTO v_link FROM public.certification_form_links
     WHERE token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex') FOR UPDATE;
-  IF v_link.id IS NULL OR v_link.revoked_at IS NOT NULL OR v_link.expires_at <= now()
+  IF v_link.id IS NULL OR v_link.revoked_at IS NOT NULL
+    OR (v_link.expires_at IS NOT NULL AND v_link.expires_at <= now())
     OR public.has_role(v_link.created_by, 'admin') IS NOT TRUE THEN
     RAISE EXCEPTION 'Form access unavailable' USING ERRCODE = '42501';
   END IF;

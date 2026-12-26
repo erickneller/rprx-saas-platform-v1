@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCertificationFormUrl, buildCertificationInviteUrl, certificationInviteEmail, inviteListStatus, isInviteEmail, isInviteToken, normalizeInviteEmail, readCertificationFormToken } from './invite';
+import { buildCertificationFormUrl, buildCertificationInviteUrl, certificationInviteEmail, formLinkListStatus, inviteListStatus, isInviteEmail, isInviteToken, normalizeInviteEmail, readCertificationFormToken } from './invite';
 
 const token = 'a'.repeat(64);
 
@@ -30,6 +30,13 @@ describe('certification invitation links', () => {
     expect(normalizeInviteEmail('  Pat@Example.COM ')).toBe('pat@example.com');
     expect(isInviteEmail('pat@example.com')).toBe(true);
     for (const bad of ['', 'pat', 'pat@', 'pat@example', 'a b@example.com']) expect(isInviteEmail(bad)).toBe(false);
+  });
+  it('keeps non-expiring private form links active until revoked', () => {
+    const now = new Date('2026-12-25T00:00:00Z');
+    expect(formLinkListStatus({ revoked_at: null, expires_at: null }, now)).toBe('Active');
+    expect(formLinkListStatus({ revoked_at: null, expires_at: '2026-12-24T00:00:00Z' }, now)).toBe('Expired');
+    expect(formLinkListStatus({ revoked_at: null, expires_at: '2026-12-26T00:00:00Z' }, now)).toBe('Active');
+    expect(formLinkListStatus({ revoked_at: '2026-12-20T00:00:00Z', expires_at: null }, now)).toBe('Revoked');
   });
   it('shows whether a link is waiting, used or expired', () => {
     const now = new Date('2026-12-25T00:00:00Z');
