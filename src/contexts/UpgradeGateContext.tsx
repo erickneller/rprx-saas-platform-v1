@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { UpgradeModal } from '@/components/billing/UpgradeModal';
+import { useAuth } from '@/hooks/useAuth';
+import { useMemberAccess } from '@/hooks/useMemberAccess';
 import { useSubscription } from '@/hooks/useSubscription';
 import {
   FEATURE_TIER,
@@ -30,6 +32,8 @@ const UpgradeGateContext = createContext<UpgradeGateContextValue | null>(null);
 
 export function UpgradeGateProvider({ children }: { children: ReactNode }) {
   const { tier } = useSubscription();
+  const { user } = useAuth();
+  const { hasMemberAccess } = useMemberAccess();
   const [open, setOpen] = useState(false);
   const [plan, setPlan] = useState<PlanKey>('partner');
   const [interval, setInterval] = useState<IntervalKey>('month');
@@ -67,12 +71,12 @@ export function UpgradeGateProvider({ children }: { children: ReactNode }) {
   return (
     <UpgradeGateContext.Provider value={value}>
       {children}
-      <UpgradeModal
+      {(!user || hasMemberAccess) && <UpgradeModal
         open={open}
         onOpenChange={setOpen}
         initialPlan={plan}
         initialInterval={interval}
-      />
+      />}
     </UpgradeGateContext.Provider>
   );
 }

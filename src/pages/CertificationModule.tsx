@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, CheckCircle2, DollarSign, FileText, GraduationCap, Loader2, Lock, RefreshCw, Shield, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
-import { AuthenticatedLayout } from '@/components/layout/AuthenticatedLayout';
+import { CertificationLayout } from '@/components/certification/CertificationLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -274,7 +274,7 @@ export default function CertificationModule() {
   } else if (isAssessment && !profile?.full_name?.trim()) {
     body = (
       <Notice title="Add your name first" body="Your full name is printed on your certificate, so we need it on your profile.">
-        <Button asChild className={blueButton}><Link to="/profile">Go to my profile</Link></Button>
+        <Button asChild className={blueButton}><Link to="/certification/profile">Add certificate name</Link></Button>
       </Notice>
     );
   } else if (isAssessment) {
@@ -284,8 +284,8 @@ export default function CertificationModule() {
   }
 
   return (
-    <AuthenticatedLayout title={title} breadcrumbs={crumbs(title)}>
+    <CertificationLayout title={title} breadcrumbs={crumbs(title)}>
       <div className="mx-auto max-w-2xl space-y-6 p-4 md:p-6">{body}</div>
-    </AuthenticatedLayout>
+    </CertificationLayout>
   );
 }

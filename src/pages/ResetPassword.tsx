@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
+import { getAuthPageDestination } from '@/lib/authRedirect';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,7 @@ const passwordSchema = z.object({
 
 const ResetPassword = () => {
   const navigate = useNavigate();
+  const loginPath = getAuthPageDestination('/auth') === '/certification/login' ? '/certification/login' : '/auth';
   const { user, session, loading, updatePassword } = useAuth();
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -41,11 +43,11 @@ const ResetPassword = () => {
     if (!loading && success) {
       const timer = setTimeout(async () => {
         await supabase.auth.signOut();
-        navigate('/auth', { replace: true });
+        navigate(loginPath, { replace: true });
       }, 1500);
       return () => clearTimeout(timer);
     }
-  }, [loading, success, navigate]);
+  }, [loading, success, navigate, loginPath]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,7 +95,7 @@ const ResetPassword = () => {
           <CardContent>
             <Button 
               className="w-full bg-accent hover:bg-accent/90 text-accent-foreground" 
-              onClick={() => navigate('/auth')}
+              onClick={() => navigate(loginPath)}
             >
               Return to Login
             </Button>

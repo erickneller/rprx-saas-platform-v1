@@ -14,13 +14,15 @@ export function getCurrentPathWithSearch() {
 }
 
 export function getAuthPathForCurrentRoute() {
-  return `/auth?next=${encodeURIComponent(getCurrentPathWithSearch())}`;
+  const path = getCurrentPathWithSearch();
+  const login = path === '/certification' || path.startsWith('/certification/') ? '/certification/login' : '/auth';
+  return `${login}?next=${encodeURIComponent(path)}`;
 }
 
 export function getAuthPageDestination(fallback = FALLBACK_AUTH_DESTINATION) {
   if (typeof window === 'undefined') return fallback;
   const params = new URLSearchParams(window.location.search);
-  return getSafeAuthDestination(params.get('next'), fallback);
+  return getSafeAuthDestination(params.get('next'), window.location.pathname === '/certification/login' ? '/certification' : fallback);
 }
 
 /**

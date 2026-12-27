@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { z } from 'zod';
 import { useAuth } from '@/hooks/useAuth';
+import { useProfile } from '@/hooks/useProfile';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -11,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { formatPhone, isValidUSPhone } from '@/lib/phoneFormat';
+import { useQueryClient } from '@tanstack/react-query';
 import { getAuthPageDestination } from '@/lib/authRedirect';
 
 const PENDING_ASSESSMENT_KEY = 'rprx-pending-assessment-result';
@@ -47,12 +49,16 @@ const signupSchema = authSchema.extend({
 
 type AuthView = 'login' | 'forgot-password';
 
-const Auth = () => {
+const Auth = ({ certificationPortal = false }: { certificationPortal?: boolean }) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, loading, signIn, signUp, signInWithGoogle, resetPasswordForEmail } = useAuth();
+  const queryClient = useQueryClient();
+  const { profile, isLoading: profileLoading } = useProfile();
   const justSignedUp = useRef(false);
   const requestedView = searchParams.get('view') === 'signup' || searchParams.get('reason') === 'assessment-results' ? 'signup' : 'login';
+  const hasPersonalInvitation = /^\/certification\/invite\/[a-f0-9]{32,128}$/.test(searchParams.get('next') ?? '');
+  const canSignup = !certificationPortal || hasPersonalInvitation;
   const isAssessmentResultsGate = searchParams.get('reason') === 'assessment-results';
   const [authTab, setAuthTab] = useState<'login' | 'signup'>(requestedView);
   const [email, setEmail] = useState('');
@@ -66,6 +72,7 @@ const Auth = () => {
 
   const handleGoogleSignIn = async () => {
     setError(null);
+    if (certificationPortal) sessionStorage.setItem('certification-signin-start', new Date().toISOString());
     const { error } = await signInWithGoogle();
     if (error) {
       setError(error.message);
@@ -97,18 +104,29 @@ const Auth = () => {
   };
 
   useEffect(() => {
-    setAuthTab(requestedView);
-  }, [requestedView]);
+    setAuthTab(canSignup ? requestedView : 'login');
+  }, [requestedView, canSignup]);
 
   useEffect(() => {
-    if (!loading && user && !justSignedUp.current) {
-      navigate(getAssessmentGateDestination(), { replace: true });
+    if (!loading && user && !justSignedUp.current && (!certificationPortal || (!profileLoading && profile))) {
+      const finish = async () => {
+        const started = certificationPortal ? sessionStorage.getItem('certification-signin-start') : null;
+        if (started) {
+          const { error } = await (supabase as any).rpc('mark_new_certification_account', { p_started_at: started });
+          if (error) { setError('We could not finish setting up your advisor account. Please try signing in again.'); return; }
+          sessionStorage.removeItem('certification-signin-start');
+          await queryClient.invalidateQueries({ queryKey: ['member-access'] });
+        }
+        navigate(getAssessmentGateDestination(), { replace: true });
+      };
+      void finish();
     }
-  }, [user, loading, navigate]);
+  }, [user, loading, navigate, certificationPortal, queryClient, profileLoading, profile]);
 
   const handleSubmit = async (mode: 'login' | 'signup') => {
     setError(null);
     setSuccess(null);
+    if (mode === 'signup' && !canSignup) return setError('Use the personal link in your invitation email to create your advisor account.');
 
     if (mode === 'login') {
       const result = authSchema.safeParse({ email, password });
@@ -238,7 +256,7 @@ const Auth = () => {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div className="min-h-screen flex flex-col items-center justify-center gap-6 bg-background px-4 py-10">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4" style={{ perspective: '1000px' }}>
@@ -249,9 +267,9 @@ const Auth = () => {
               style={{ transformStyle: 'preserve-3d' }}
             />
           </div>
-          <CardTitle className="text-2xl font-bold">RPRx 4 Life</CardTitle>
+          <CardTitle className="text-2xl font-bold">{certificationPortal ? 'Advisor Certification sign-in' : 'RPRx 4 Life'}</CardTitle>
           <CardDescription>
-            {isAssessmentResultsGate
+            {certificationPortal ? (hasPersonalInvitation ? 'Use the email address from your invitation to create your certification account or sign in.' : 'Welcome back. Sign in to return to your lessons and certificate. New here? Start with the personal link in your invitation email.') : isAssessmentResultsGate
               ? 'Create your free account to unlock and save your assessment results.'
               : 'Sign in to your account or create a new one'}
           </CardDescription>
@@ -296,9 +314,9 @@ const Auth = () => {
           </div>
 
           <Tabs value={authTab} onValueChange={(value) => setAuthTab(value as 'login' | 'signup')} className="w-full mt-4">
-            <TabsList className="grid w-full grid-cols-2">
+            <TabsList className={`grid w-full ${canSignup ? "grid-cols-2" : "grid-cols-1"}`}>
               <TabsTrigger value="login">Login</TabsTrigger>
-              <TabsTrigger value="signup">Sign Up</TabsTrigger>
+              {canSignup && <TabsTrigger value="signup">{certificationPortal ? "Create advisor account" : "Sign Up"}</TabsTrigger>}
             </TabsList>
 
             <TabsContent value="login" className="space-y-4 mt-4">
@@ -409,13 +427,13 @@ const Auth = () => {
                 onClick={() => handleSubmit('signup')}
                 disabled={isSubmitting}
               >
-                {isSubmitting ? 'Creating account...' : 'Create Account'}
+                {isSubmitting ? 'Creating account...' : certificationPortal ? 'Create advisor account' : 'Create Account'}
               </Button>
             </TabsContent>
           </Tabs>
         </CardContent>
       </Card>
-      <p className="absolute bottom-4 text-xs text-muted-foreground text-center px-4">
+      <p className="text-xs text-muted-foreground text-center px-4">
         By continuing you agree to our{' '}
         <a href="/terms" className="underline hover:text-foreground">Terms</a> and{' '}
         <a href="/privacy" className="underline hover:text-foreground">Privacy Policy</a>.

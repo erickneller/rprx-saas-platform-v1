@@ -42,6 +42,9 @@ import LandingPage from "@/components/landing/LandingPage";
 import EquityRecapturePage from "./pages/EquityRecapture";
 import Unsubscribe from "./pages/Unsubscribe";
 import OAuthConsent from "./pages/OAuthConsent";
+import CertificationLogin from './pages/CertificationLogin';
+import CertificationProfile from './pages/CertificationProfile';
+import { MemberAccessBoundary } from '@/components/certification/MemberAccessBoundary';
 import Certification from "./pages/Certification";
 import CertificationModule from "./pages/CertificationModule";
 import CertificationInvite from "./pages/CertificationInvite";
@@ -69,6 +72,7 @@ const App = () => (
       <BrowserRouter basename={import.meta.env.BASE_URL === '/' ? undefined : import.meta.env.BASE_URL.replace(/\/$/, '')}>
         <AuthProvider>
         <NavigationBlockerProvider>
+        <MemberAccessBoundary>
         <UpgradeGateProvider>
         <AffiliateCaptureBridge />
 
@@ -122,13 +126,16 @@ const App = () => (
           {/* Invitation link — public; handles sign-up and approval inline */}
           <Route path="/certification/invite/:token" element={<CertificationInvite />} />
           <Route path="/certification/invite-form" element={<CertificationInviteForm />} />
-          <Route path="/certification" element={<ProtectedRoute><WizardGuard><CertificationAccessGuard><Certification /></CertificationAccessGuard></WizardGuard></ProtectedRoute>} />
-          <Route path="/certification/module/:moduleId" element={<ProtectedRoute><WizardGuard><CertificationAccessGuard><CertificationModule /></CertificationAccessGuard></WizardGuard></ProtectedRoute>} />
+          <Route path="/certification/login" element={<CertificationLogin />} />
+          <Route path="/certification/profile" element={<ProtectedRoute><CertificationAccessGuard><CertificationProfile /></CertificationAccessGuard></ProtectedRoute>} />
+          <Route path="/certification" element={<ProtectedRoute><CertificationAccessGuard><Certification /></CertificationAccessGuard></ProtectedRoute>} />
+          <Route path="/certification/module/:moduleId" element={<ProtectedRoute><CertificationAccessGuard><CertificationModule /></CertificationAccessGuard></ProtectedRoute>} />
           <Route path="/help" element={<ProtectedRoute><WizardGuard><Help /></WizardGuard></ProtectedRoute>} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
         </UpgradeGateProvider>
+        </MemberAccessBoundary>
         </NavigationBlockerProvider>
         </AuthProvider>
       </BrowserRouter>

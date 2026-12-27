@@ -55,11 +55,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return { error };
     },
     signUp: async (email, password, fullName, phone) => {
-      const redirectUrl = `${window.location.origin}/auth?next=${encodeURIComponent(getAuthPageDestination('/'))}`;
+      const authPath = window.location.pathname === '/certification/login' ? '/certification/login' : '/auth';
+      const redirectUrl = `${window.location.origin}${authPath}?next=${encodeURIComponent(getAuthPageDestination('/'))}`;
       const { error } = await supabase.auth.signUp({
         email,
         password,
-        options: { emailRedirectTo: redirectUrl, data: { full_name: fullName, phone } },
+        options: { emailRedirectTo: redirectUrl, data: { full_name: fullName, phone, ...(authPath === '/certification/login' ? { certification_only: true } : {}) } },
       });
       return { error };
     },
@@ -124,7 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     resetPasswordForEmail: async (email) => {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/reset-password`,
+        redirectTo: `${window.location.origin}/reset-password${window.location.pathname === '/certification/login' ? '?next=%2Fcertification%2Flogin' : ''}`,
       });
       return { error };
     },

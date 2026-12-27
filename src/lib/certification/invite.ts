@@ -37,7 +37,7 @@ export function readCertificationFormToken(hash: string): string | null {
 export function certificationInviteEmail(email: string, token: string) {
   return {
     subject: 'Your invitation to become an RPRx Certified Advisor',
-    body: `Hi,\n\nYou're invited to become an RPRx Certified Advisor!\n\nUse your personal link below to create a free account or sign in with ${email}. You'll go straight to the certification to get started.\n\n${buildCertificationInviteUrl(token)}\n\nThis link is valid for 30 days from creation and works only with your email address. If prompted, please confirm your email to continue.\n\nLooking forward to having you join us!`,
+    body: `Hi,\n\nYou're invited to become an RPRx Certified Advisor!\n\nSTART HERE — your personal invitation:\n${buildCertificationInviteUrl(token)}\n\nUse this link to create your certification account or sign in with ${email}. You'll go straight to the certification to get started. New advisor accounts include certification only, not the other RPRx app tools.\n\nThis invitation is valid for 30 days from creation and works only with your email address. If prompted, please confirm your email to continue.\n\nRETURNING LATER — bookmark this sign-in page after accepting your invitation:\n${PRODUCTION_ORIGIN}/certification/login\n\nThe bookmark is for returning to your lessons and certificate; it does not replace your personal invitation above.\n\nLooking forward to having you join us!`,
   };
 }
 

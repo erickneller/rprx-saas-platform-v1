@@ -63,7 +63,7 @@ const CertificationInvite = () => {
     queryFn: async (): Promise<InviteRedeemStatus> => {
       const { data, error } = await (supabase as any).rpc('redeem_certification_invite', { p_token: token });
       if (error) throw error;
-      if (data === 'ok') await queryClient.invalidateQueries({ queryKey: ['certification-access'] });
+      if (data === 'ok') await Promise.all([queryClient.invalidateQueries({ queryKey: ['certification-access'] }), queryClient.invalidateQueries({ queryKey: ['member-access'] })]);
       return data as InviteRedeemStatus;
     },
   });
@@ -90,13 +90,13 @@ const CertificationInvite = () => {
     return (
       <Shell
         title="You're invited to become an RPRx Certified Advisor"
-        description="Create your free account to begin. Use the email address this invitation was sent to."
+        description="Create your certification account to begin. Use the email address this invitation was sent to."
       >
         <Button asChild className="w-full bg-accent text-accent-foreground hover:bg-accent/90">
-          <Link to={`/auth?view=signup&next=${next}`}>Create free account</Link>
+          <Link to={`/certification/login?view=signup&next=${next}`}>Create advisor account</Link>
         </Button>
         <Button asChild variant="outline" className="w-full">
-          <Link to={`/auth?next=${next}`}>I already have an account</Link>
+          <Link to={`/certification/login?next=${next}`}>I already have an account</Link>
         </Button>
       </Shell>
     );
@@ -115,7 +115,7 @@ const CertificationInvite = () => {
     </Button>
   );
   const toDashboard = (
-    <Button asChild variant="outline" className="w-full"><Link to="/dashboard">Go to dashboard</Link></Button>
+    <Button asChild variant="outline" className="w-full"><Link to="/certification">Back to certification</Link></Button>
   );
 
   switch (redeem.data) {

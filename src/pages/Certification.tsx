@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Award, Download, Play, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
-import { AuthenticatedLayout } from '@/components/layout/AuthenticatedLayout';
+import { CertificationLayout } from '@/components/certification/CertificationLayout';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -43,7 +43,7 @@ export default function Certification() {
   };
 
   return (
-    <AuthenticatedLayout title="Advisor Certification">
+    <CertificationLayout title="Advisor Certification">
       <div className="mx-auto max-w-4xl space-y-8 p-4 md:p-6">
         <div>
           <div className="flex items-center gap-3">
@@ -82,7 +82,7 @@ export default function Certification() {
                   <CardDescription>Your full name is printed on your certificate, so we need it on your profile.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <Button asChild className={blueButton}><Link to="/profile">Go to my profile</Link></Button>
+                  <Button asChild className={blueButton}><Link to="/certification/profile">Add certificate name</Link></Button>
                 </CardContent>
               </Card>
             )}
@@ -181,6 +181,6 @@ export default function Certification() {
           </>
         )}
       </div>
-    </AuthenticatedLayout>
+    </CertificationLayout>
   );
 }

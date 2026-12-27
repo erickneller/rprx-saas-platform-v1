@@ -2308,6 +2308,13 @@ serve(async (req) => {
       );
     }
 
+    const { data: memberAllowed, error: memberError } = await supabase.rpc('has_member_access');
+    if (memberError || memberAllowed !== true) {
+      return new Response(JSON.stringify({ error: 'This account includes advisor certification only.' }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const userId = user.id;
     console.log('Authenticated user:', userId);
 

@@ -53,7 +53,7 @@ interface AdminUser {
   // computed
   is_admin: boolean;
   is_library_admin: boolean;
-  tier: 'free' | 'partner' | 'pro';
+  tier: 'certification_only' | 'free' | 'partner' | 'pro';
 }
 
 function useAdminUsers() {
@@ -66,22 +66,26 @@ function useAdminUsers() {
       const [
         { data: roles, error: rolesErr },
         { data: tieredUsers, error: tierErr },
+        { data: accessRows, error: accessErr },
       ] = await Promise.all([
         supabase.from('user_roles').select('user_id, role'),
         (supabase.rpc as any)('admin_list_users_with_tier'),
+        (supabase as any).from('member_access').select('user_id, access_mode'),
       ]);
       if (rolesErr) throw rolesErr;
       if (tierErr) throw tierErr;
+      if (accessErr) throw accessErr;
 
       const adminIds = new Set((roles || []).filter(r => r.role === 'admin').map(r => r.user_id));
       const libraryAdminIds = new Set((roles || []).filter(r => (r.role as any) === 'library_admin').map(r => r.user_id));
+      const certificationOnlyIds = new Set((accessRows || []).filter((a: any) => a.access_mode === 'certification_only').map((a: any) => a.user_id));
       const tierMap = new Map((tieredUsers || []).map((u: any) => [u.id, u.tier]));
 
       return (users || []).map((u: any) => ({
         ...u,
         is_admin: adminIds.has(u.id),
         is_library_admin: libraryAdminIds.has(u.id),
-        tier: (tierMap.get(u.id) || 'free') as 'free' | 'partner' | 'pro',
+        tier: (certificationOnlyIds.has(u.id) && !adminIds.has(u.id) ? 'certification_only' : tierMap.get(u.id) || 'free') as AdminUser['tier'],
       })) as AdminUser[];
     },
   });
@@ -90,16 +94,11 @@ function useAdminUsers() {
 function useToggleTier() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ userId, newTier }: { userId: string; newTier: 'free' | 'partner' | 'pro' }) => {
-      const { error } = await supabase
-        .from('user_subscriptions' as any)
-        .upsert(
-          { user_id: userId, tier: newTier, updated_by: (await supabase.auth.getUser()).data.user?.id } as any,
-          { onConflict: 'user_id' }
-        );
+    mutationFn: async ({ userId, newTier }: { userId: string; newTier: AdminUser['tier'] }) => {
+      const { error } = await (supabase as any).rpc('admin_set_member_access', { p_user_id: userId, p_access: newTier });
       if (error) throw error;
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-users'] }),
+    onSuccess: () => Promise.all([qc.invalidateQueries({ queryKey: ['admin-users'] }), qc.invalidateQueries({ queryKey: ['member-access'] }), qc.invalidateQueries({ queryKey: ['subscription-tier'] })]),
   });
 }
 
@@ -311,7 +310,8 @@ export function UsersTab() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Tiers</SelectItem>
-            <SelectItem value="free">Free</SelectItem>
+            <SelectItem value="certification_only">Certification Only</SelectItem>
+                          <SelectItem value="free">Free</SelectItem>
             <SelectItem value="partner">Partner</SelectItem>
             <SelectItem value="pro">Pro</SelectItem>
           </SelectContent>
@@ -407,21 +407,22 @@ export function UsersTab() {
                       <Select
                         value={u.tier}
                         onValueChange={(val) => {
-                          const newTier = val as 'free' | 'partner' | 'pro';
+                          const newTier = val as AdminUser['tier'];
                           toggleTier.mutate(
                             { userId: u.id, newTier },
                             {
-                              onSuccess: () => toast.success(`User set to ${newTier.charAt(0).toUpperCase() + newTier.slice(1)}`),
+                              onSuccess: () => toast.success(newTier === 'certification_only' ? 'Account now has certification access only' : `App access granted: ${newTier.charAt(0).toUpperCase() + newTier.slice(1)}`),
                               onError: (err) => toast.error((err as Error).message || 'Failed'),
                             }
                           );
                         }}
                         disabled={toggleTier.isPending}
                       >
-                        <SelectTrigger className="w-[110px] h-8 text-xs">
+                        <SelectTrigger aria-label={`App access for ${u.email}`} className="w-[150px] h-8 text-xs">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
+                          <SelectItem value="certification_only">Certification Only</SelectItem>
                           <SelectItem value="free">Free</SelectItem>
                           <SelectItem value="partner">Partner</SelectItem>
                           <SelectItem value="pro">Pro</SelectItem>

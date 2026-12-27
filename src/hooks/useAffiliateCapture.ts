@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useAuth } from './useAuth';
+import { useMemberAccess } from './useMemberAccess';
 import { supabase } from '@/integrations/supabase/client';
 import { readStoredAffiliate, storeAffiliateRef } from '@/lib/affiliateStorage';
 
@@ -9,6 +10,7 @@ import { readStoredAffiliate, storeAffiliateRef } from '@/lib/affiliateStorage';
  */
 export function useAffiliateCapture() {
   const { user } = useAuth();
+  const { hasMemberAccess } = useMemberAccess();
 
   // Capture from URL on every mount
   useEffect(() => {
@@ -23,7 +25,7 @@ export function useAffiliateCapture() {
 
   // Persist to DB when user signs in (first-touch only)
   useEffect(() => {
-    if (!user) return;
+    if (!user || !hasMemberAccess) return;
     if (typeof window !== 'undefined' && window.location.pathname === '/join') return; // join flow records company-aware attribution
     const stored = readStoredAffiliate();
     if (!stored?.ref) return;
@@ -45,5 +47,5 @@ export function useAffiliateCapture() {
         console.warn('affiliate capture failed', e);
       }
     })();
-  }, [user]);
+  }, [user, hasMemberAccess]);
 }

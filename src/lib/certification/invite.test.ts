@@ -24,7 +24,10 @@ describe('certification invitation links', () => {
     const draft = certificationInviteEmail('pat@example.com', token);
     expect(draft.body).toContain(buildCertificationInviteUrl(token));
     expect(draft.body).toContain('sign in with pat@example.com');
-    expect(draft.body).toContain('create a free account');
+    expect(draft.body).toContain('create your certification account');
+    expect(draft.body).toContain('https://app.rprx4life.com/certification/login');
+    expect(draft.body.indexOf(buildCertificationInviteUrl(token))).toBeLessThan(draft.body.indexOf('/certification/login'));
+    expect(draft.body).not.toContain('create a free account');
   });
   it('ties a link to one email address, compared without case or spaces', () => {
     expect(normalizeInviteEmail('  Pat@Example.COM ')).toBe('pat@example.com');

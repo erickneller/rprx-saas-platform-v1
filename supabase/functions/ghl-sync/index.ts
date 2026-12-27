@@ -75,6 +75,13 @@ Deno.serve(async (req) => {
       });
     }
 
+    const { data: memberAllowed, error: memberError } = await userClient.rpc('has_member_access');
+    if (memberError || memberAllowed !== true) {
+      return new Response(JSON.stringify({ error: 'This account includes advisor certification only.' }), {
+        status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const body = await req.json().catch(() => ({}));
     if (body?.source === "ghl-webhook") {
       return new Response(JSON.stringify({ skipped: true, reason: "webhook origin" }),

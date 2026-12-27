@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from './useAuth';
+import { useMemberAccess } from './useMemberAccess';
 
 export interface Profile {
   id: string;
@@ -73,6 +74,7 @@ export interface Profile {
 export function useProfile() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const { hasMemberAccess } = useMemberAccess();
 
   const profileQuery = useQuery({
     queryKey: ['profile', user?.id],
@@ -115,7 +117,7 @@ export function useProfile() {
         if (pendingFullName) localStorage.removeItem('pending_full_name');
 
         // Sync new user to GHL (non-blocking)
-        supabase.functions.invoke('ghl-sync', {
+        if (hasMemberAccess) supabase.functions.invoke('ghl-sync', {
           body: {
             full_name: newProfile.full_name,
             phone: newProfile.phone,
@@ -150,7 +152,7 @@ export function useProfile() {
       queryClient.invalidateQueries({ queryKey: ['profile', user?.id] });
 
       // Sync to GHL if any updated field is in the active mapping list
-      if (data && variables && Object.keys(variables).length > 0) {
+      if (hasMemberAccess && data && variables && Object.keys(variables).length > 0) {
         const changedKeys = Object.keys(variables);
         supabase.functions.invoke('ghl-sync', {
           body: { changedKeys },
