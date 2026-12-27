@@ -304,17 +304,29 @@ export const scenarios: Scenario[] = [
 export const ASSESSMENT_QUESTION_COUNT = 10;
 export const ASSESSMENT_PASS_SCORE = 8;
 
-/** Pick `count` different scenarios in random order (unbiased shuffle). */
+function shuffled<T>(items: readonly T[], random: () => number): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
+/** Random questions and balanced, random answer positions; retain canonical letters for grading. */
 export function pickRandomScenarios(
   count: number = ASSESSMENT_QUESTION_COUNT,
   random: () => number = Math.random,
 ): Scenario[] {
-  const pool = [...scenarios];
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return pool.slice(0, count);
+  const pool = shuffled(scenarios, random).slice(0, count);
+  const slots = shuffled([0, 1, 2, 3], random);
+  const positions = shuffled(pool.map((_, i) => slots[i % slots.length]), random);
+  return pool.map((scenario, i) => {
+    const correct = scenario.options.find((option) => option.letter === scenario.correctAnswer)!;
+    const options = shuffled(scenario.options.filter((option) => option !== correct), random);
+    options.splice(positions[i], 0, correct);
+    return { ...scenario, options };
+  });
 }
 
 /** Number of correct answers. `answers` maps scenario id -> chosen letter. */

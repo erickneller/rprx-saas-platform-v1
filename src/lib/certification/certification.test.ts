@@ -28,6 +28,29 @@ describe('certification assessment', () => {
     expect(isPassingScore(scoreAnswers(answers(8)))).toBe(true);
     expect(isPassingScore(scoreAnswers(answers(7)))).toBe(false);
   });
+
+  it('balances correct answer positions across A–D without changing the grading key', () => {
+    const original = JSON.stringify(scenarios);
+    for (const random of [() => 0, () => 0.5, () => 0.999]) {
+      const draw = pickRandomScenarios(10, random);
+      const counts = [0, 0, 0, 0];
+      for (const question of draw) {
+        counts[question.options.findIndex((o) => o.letter === question.correctAnswer)]++;
+        const source = scenarios.find((s) => s.id === question.id)!;
+        expect(question.correctAnswer).toBe(source.correctAnswer);
+        expect([...question.options].sort((a, b) => a.letter.localeCompare(b.letter))).toEqual(source.options);
+      }
+      expect(counts.sort()).toEqual([2, 2, 3, 3]);
+      expect(scoreAnswers(Object.fromEntries(draw.map((s) => [s.id, s.correctAnswer])))).toBe(10);
+    }
+    expect(JSON.stringify(scenarios)).toBe(original);
+  });
+
+  it('reshuffles answer positions between attempts', () => {
+    const orders = new Set(Array.from({ length: 20 }, () => pickRandomScenarios()
+      .map((s) => `${s.id}:${s.options.map((o) => o.letter).join('')}`).join(',')));
+    expect(orders.size).toBeGreaterThan(1);
+  });
 });
 
 describe('certification progress', () => {

@@ -52,7 +52,7 @@ export function ScenarioQuestion({ scenario, questionNumber, totalQuestions, onA
       <div>
         <h3 className="mb-4 text-base font-semibold text-foreground">{scenario.question}</h3>
         <div className="space-y-3" role="radiogroup" aria-label={scenario.question}>
-          {scenario.options.map((option) => {
+          {scenario.options.map((option, index) => {
             const isSelected = selected === option.letter;
             const isAnswer = option.letter === scenario.correctAnswer;
             return (
@@ -84,7 +84,7 @@ export function ScenarioQuestion({ scenario, questionNumber, totalQuestions, onA
                         : 'bg-secondary text-secondary-foreground',
                     )}
                   >
-                    {option.letter}
+                    {String.fromCharCode(65 + index)}
                   </span>
                   <span className="min-w-0 text-sm">{option.text}</span>
                 </div>
