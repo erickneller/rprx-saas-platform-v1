@@ -49,6 +49,7 @@ import { LandingPageTab } from '@/components/admin/LandingPageTab';
 import { CheckoutLinksTab } from '@/components/admin/CheckoutLinksTab';
 import { MembershipAccessTab } from '@/components/admin/MembershipAccessTab';
 import { AdvisorAffiliatesTab } from '@/components/admin/AdvisorAffiliatesTab';
+import { CertificationStatusTab } from '@/components/admin/CertificationStatusTab';
 
 
 
@@ -415,6 +416,9 @@ export default function AdminPanel() {
             <TabsTrigger value="users" className="gap-1">
               <Users className="h-4 w-4" /> Users
             </TabsTrigger>
+            <TabsTrigger value="certification-status" className="gap-1">
+              <Award className="h-4 w-4" /> Certification Status
+            </TabsTrigger>
             <TabsTrigger value="badges" className="gap-1">
               <Award className="h-4 w-4" /> Badges
             </TabsTrigger>
@@ -666,6 +670,9 @@ export default function AdminPanel() {
           </TabsContent>
           <TabsContent value="users" className="space-y-4">
             <UsersTab />
+          </TabsContent>
+          <TabsContent value="certification-status" className="space-y-4">
+            <CertificationStatusTab />
           </TabsContent>
           {/* ===== BADGES TAB ===== */}
           <TabsContent value="badges" className="space-y-4">
