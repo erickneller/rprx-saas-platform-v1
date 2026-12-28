@@ -116,9 +116,11 @@ function money(value: number | null | undefined) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value ?? 0));
 }
 
-function csvEscape(value: unknown) {
-  const s = value == null ? '' : String(value);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+// Text that a spreadsheet would run as a formula is prefixed so it opens as plain text.
+export function csvEscape(value: unknown) {
+  let s = value == null ? '' : String(value);
+  if (typeof value !== 'number' && /^[\s]*[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
 function downloadRows(rows: Record<string, unknown>[], filename: string) {

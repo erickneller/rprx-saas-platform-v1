@@ -112,11 +112,25 @@ export function useDeleteAttachment() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
+      // Remove the stored file too, so an old link stops working once the attachment is removed.
+      const { data: existing } = await (supabase as any)
+        .from('course_lesson_attachments').select('kind, file_path').eq('id', id).maybeSingle();
       const { error } = await (supabase as any).from('course_lesson_attachments').delete().eq('id', id);
       if (error) throw error;
+      const path = courseAssetPath(existing);
+      if (path) {
+        const { error: removeError } = await supabase.storage.from('course-assets').remove([path]);
+        if (removeError) throw new Error('The attachment was removed, but its file could not be deleted. Please try again.');
+      }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['course-by-nav'] }),
   });
+}
+
+/** Storage path of a file the attachment uploaded itself; links to other places have none. */
+export function courseAssetPath(attachment: { kind?: string | null; file_path?: string | null } | null | undefined): string | null {
+  if (!attachment || attachment.kind !== 'file') return null;
+  return attachment.file_path || null;
 }
 
 export async function uploadCourseAsset(file: File, prefix: string): Promise<string> {

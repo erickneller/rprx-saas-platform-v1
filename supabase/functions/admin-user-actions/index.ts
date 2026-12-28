@@ -51,6 +51,24 @@ Deno.serve(async (req) => {
       });
     }
 
+    // A suspended admin keeps a valid token until it expires: check the account itself.
+    {
+      const adminCheckClient = createClient(
+        Deno.env.get("SUPABASE_URL")!,
+        Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!
+      );
+      const { data: callerData, error: callerError } =
+        await adminCheckClient.auth.admin.getUserById(callerUserId);
+      const bannedUntil = (callerData?.user as { banned_until?: string | null } | null)?.banned_until;
+      const suspended = !!bannedUntil && new Date(bannedUntil).getTime() > Date.now();
+      if (callerError || !callerData?.user || suspended) {
+        return new Response(JSON.stringify({ error: "Forbidden: account unavailable" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
     // Parse body
     const body = await req.json();
     const { action, userId, userIds } = body || {};

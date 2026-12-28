@@ -112,7 +112,17 @@ Deno.serve(async (req) => {
       .limit(1)
       .maybeSingle();
 
-    const joinedCompanyId = profileCompanyId ?? membership?.company_id ?? null;
+    // profiles.company_id is only trusted when a real membership backs it.
+    const { data: profileCompanyMembership } = profileCompanyId
+      ? await (service
+          .from("company_members") as any)
+          .select("company_id")
+          .eq("user_id", user.id)
+          .eq("company_id", profileCompanyId)
+          .maybeSingle()
+      : { data: null } as any;
+
+    const joinedCompanyId = profileCompanyMembership?.company_id ?? membership?.company_id ?? null;
 
     const { data: company } = joinedCompanyId
       ? await (service
